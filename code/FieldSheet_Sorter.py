@@ -121,18 +121,18 @@ with pymupdf.open(str(Path(Path.cwd(), "test_docs", "test_ocr_output.pdf"))) as 
 
 #IDEAS
 
-#ASSIGNING NAME TO CALSHEET
+#get_cal_fname()
 #vars = site_meter (vector of meter names from each fieldsheet), meter_id (unique names in site_meter), meter_n (# of meter names), calsheet_n (# of calsheets)
-#logic = IF calsheet_n and meter_n = 1:
+#logic =IF calsheet_n and meter_n = 1:
 #           site_meter = [re.search([[regex pattern to find meter name], page.get_text('text').group() for page in doc]
-#               IF unique(site_meter) = 1:
-#                    meter_id = unique(site_meter)
-#               ELSE:
-#                   print("INPUT ERROR: MORMON DETECTED")
-#
-#
-#
-#
-#
-#        ELSE:
+#           IF unique(site_meter) = 1:
+#               meter_id = unique(site_meter)
+#           ELSE:
+#               print("INPUT ERROR: MORMON DETECTED")
+#           fname.append("Calibration", meter_id, date)
+#       ELSE:
 #           print("INPUT ERROR: TOO MANY METERS, TRY AGAIN MORMON")
+#           fname.append("Calibration", date)
+#
+#
+#
