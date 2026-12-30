@@ -103,16 +103,12 @@ with ExitStack() as stack:
 #           print("INPUT ERROR: TOO MANY METERS, TRY AGAIN MORMON")
 #           fname.append("Calibration", date)
 #
-#extracting calsheets and field sheets to zipped folders
-#
-#with (
-#   pymupdf.open(pdf_path) as doc,
-#   tempfile.TemporaryDirectory() as tmpdir,
-#):
-#   tmp_path = Path(tmpdir, pdf_path.name)
-#
-#
-#
-#
-#
-#
+
+
+#output from su.generate_file_lookup(extraction_path) works through this example
+#lkup = su.generate_file_lookup(extraction_path)
+#fname = [item['fname'] for item in lkup if 'fname' in item]
+#page_lookup = dict(enumerate(fname))
+#result = {}
+#for idx, fname in page_lookup.items():
+#   result.setdefault(fname, []).append(idx)

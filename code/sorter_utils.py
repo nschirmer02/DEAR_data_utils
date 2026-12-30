@@ -15,32 +15,51 @@ def generate_file_lookup (doc_path):
             if "CHAIN OF CUSTODY FORM" in page_text:
                 print(f"\nPage {index + 1} is a coversheet")
                 lookup_dict.append({
-                    'doc_type': "COVSHT"
+                    'doc_type': "COVSHT",
+                    'sample_date': sample_date,
+                    'fname': None
                 })
-            elif "STRATEGIC MONITORING PLAN Field Sheet" in page_text:
+            elif re.search(r"STRATEGIC MONITORING PLAN|Project ID:\s*(STRATEGIC MONITORING PLAN)", page_text, re.IGNORECASE):
                 print(f"\nPage {index + 1} is a field sheet")
                 lookup_dict.append({
                     'doc_type': "FLDSHT",
                     'mon_id': get_site_id(page_text),
                     'site_meter': get_meter(page_text),
-                    'fname': f"{rq_match}_FieldSheet_{sample_date}.pdf"
+                    'sample_date': sample_date,
+                    'fname': f"{rq_match}_{get_site_id(page_text)}_FieldSheet_{sample_date}.pdf"
+                })
+            elif "Lab Page" in page_text:
+                print(f"\nPage {index + 1} is a Field Blank Page")
+                lookup_dict.append({
+                    'doc_type': "FLDBLNK",
+                    'mon_id': get_site_id(doc[index-1].get_text('text')), #using the win id from the previous fieldsheet
+                    'sample_date': sample_date,
+                    'fname': f"{rq_match}_{get_site_id(doc[index-1].get_text('text'))}_FieldSheet_{sample_date}.pdf"
                 })
             elif "CALIBRATION AND VERIFICATION" in page_text:
                 print(f"\nPage {index + 1} is a calibration log")
                 lookup_dict.append({
                     'doc_type': "CAL",
+                    'sample_date': sample_date,
                     'fname': None
                 })
             elif "Chain of Custody Record" in page_text:
                 print(f"\nPage {index + 1} is a Chain of Custody Record")
                 lookup_dict.append({
-                    'doc_type': "LBCOC"
+                    'doc_type': "LBCOC",
+                    'sample_date': sample_date,
+                    'fname': None
                 })
             else:
                 print(f"\nPage {index + 1} is an unrecognized document type")
+                lookup_dict.append({
+                    'doc_type': "UNK",
+                    'sample_date': sample_date,
+                    'fname': None
+                })
         for item in lookup_dict:
             if item["doc_type"] == "CAL":
-                item["fname"] = get_cal_fname(lookup_dict)
+                item["fname"] = get_cal_fname(dict = lookup_dict)
     return lookup_dict
 
 def get_scanned_pages(pdf_path: Path):
@@ -58,7 +77,8 @@ def get_scanned_pages(pdf_path: Path):
 
 #function for constructing calsheet file name from lookup dict
 def get_cal_fname(dict):
-    meter_list = [item['site_meter'] for item in lookup_dict if 'site_meter' in item]#list of all meter names in lookup dict
+    meter_list = [item['site_meter'] for item in dict if 'site_meter' in item and item['site_meter'] is not None]#list of all meter names in lookup dict
+    sample_date = str(set([item['sample_date'] for item in dict if 'sample_date' in item]).pop())
     if len(set(meter_list)) == 1: #making sure there are no more than one meter types
         meter_id = set(meter_list).pop()
         fname = f"Calibration_{meter_id}_{sample_date}.pdf" #constructing filename to append to dict
@@ -73,8 +93,9 @@ def get_cal_fname(dict):
 #function for pulling site ids from page_text strings
 def get_site_id(pgtxt):
     import re
-    if re.search(r"Field ID:\s*\\n([A-Z0-9]{8})\b", pgtxt):
-        site_id = re.search(pattern = r"(?:Field ID:)(?:\s*([A-Z0-9]{8})\b)", string = pgtxt).group(1)
+    match = re.search(r'Field ID:\s*\*?([A-Z0-9]{8})\b', pgtxt)
+    if match:
+        site_id = match.group(1)
         print(f'Site ID: {site_id}')
     else:
         print("no site id found")
@@ -84,11 +105,13 @@ def get_site_id(pgtxt):
 #function for pulling meter ids from page_text strings
 def get_meter(pgtxt):
     import re
-    if re.search(r'Meter ID:\s*\n([a-zA-Z]+)', pgtxt):
-        meter_id = re.search(r'Meter ID:\s*\n([a-zA-Z]+)', pgtxt).group(1)
+    match = re.search(r'Meter ID:\s*\n([a-zA-Z]*)', pgtxt)
+    if match:
+        meter_id = match.group(1)
+        print(f'Meter ID: {meter_id}')
+        return meter_id
     else:
         print('no meter id found')
-        meter_id = None
-    return meter_id
+
 
 
