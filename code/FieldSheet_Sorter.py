@@ -2,8 +2,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from pyprojroot import here
+from contextlib import ExitStack
 import shutil
-import sorter_utils
+import sorter_utils as su
 import pymupdf
 import re
 import os
@@ -16,16 +17,17 @@ os.environ["PATH"] += os.pathsep + tesseract_dir + os.pathsep + os.environ.get("
 from ocrmypdf import OcrOptions
 import ocrmypdf
 
-pdf_path = Path(Path.cwd(), 'test_docs', "RQ-2026-09-21-26_09232026.pdf") #path to document
-scan_pages = ','.join(map(str, get_scanned_pages(pdf_path)))
+pdf_path = str(Path(Path.cwd(), 'test_docs', "RQ-2026-06-08-17_06112026.pdf")) #path to document
+scan_pages = ','.join(map(str, su.get_scanned_pages(pdf_path)))
 
-if scan_pages:
-    with TemporaryDirectory() as tmpdir:
-        temp_output = Path(tmpdir, "ocr_output.pdf") #tmpfile storage location
-        extraction_path = Path(here('test_docs/test_output.pdf')) #output location for completed pdf
+with ExitStack() as stack:
+    if scan_pages:
+        tmpdir = stack.enter_context(TemporaryDirectory())
+        temp_output = Path(tmpdir, f"{Path(pdf_path).name}") #tmpfile storage location
+        extraction_path = Path(here(f'output/{Path(pdf_path).name}')) #output location for completed pdf
         options = OcrOptions( #run conditions for ocr
             pages=scan_pages,
-            input_file=str(pdf_path),
+            input_file=pdf_path,
             output_file=temp_output,
             deskew=True,
             rotate_pages=True,
@@ -37,12 +39,51 @@ if scan_pages:
         ocrmypdf.ocr(options) #running ocr
         if not temp_output.exists():
             print(f"{temp_output} does not exist, OCR failed")
-        else:
-            print("output size: ", temp_output.stat().st_size, "bytes")
-            shutil.move(temp_output, extraction_path)
-else:
+    else:
         print("no scanned pages in document")
-        extraction_path = pdf_path #assign source file for extraction if no scans are present
+        temp_output = pdf_path  # assign source file for extraction if no scans are present
+    new_doc=stack.enter_context(pymupdf.open(temp_output))
+    import pymupdf
+    import re
+    import sorter_utils as su
+    rq_match = re.search(r'RQ(?:\D*\d){10}', str(temp_output)).group() #getting rq from inital pdf name
+    sample_date = re.search(r'\d{8}', str(temp_output)).group() #getting date from file name
+    lookup_dict = []
+    print("Total pages:", len(new_doc))
+    for index, page in enumerate(new_doc):
+        page_text = page.get_text("text")
+        if "CHAIN OF CUSTODY FORM" in page_text:
+            print(f"\nPage {index + 1} is a coversheet")
+            lookup_dict.append({
+                'doc_type': "COVSHT"
+            })
+        elif "STRATEGIC MONITORING PLAN Field Sheet" in page_text:
+            print(f"\nPage {index + 1} is a field sheet")
+            lookup_dict.append({
+                'doc_type': "FLDSHT",
+                'mon_id': su.get_site_id(page_text),
+                'site_meter': su.get_meter(page_text),
+                'fname': f"{rq_match}_FieldSheet_{sample_date}.pdf"
+            })
+        elif "CALIBRATION AND VERIFICATION" in page_text:
+            print(f"\nPage {index + 1} is a calibration log")
+            lookup_dict.append({
+                'doc_type': "CAL",
+                'fname': None
+            })
+        elif "Chain of Custody Record" in page_text:
+            print(f"\nPage {index + 1} is a Chain of Custody Record")
+            lookup_dict.append({
+                'doc_type': "LBCOC"
+            })
+        else:
+            print(f"\nPage {index + 1} is an unrecognized document type")
+            test_text = page_text
+    for item in lookup_dict:
+        if item["doc_type"] == "CAL":
+            item["fname"] = su.get_cal_fname(lookup_dict)
+
+
 
 
 
@@ -61,6 +102,17 @@ else:
 #       ELSE:
 #           print("INPUT ERROR: TOO MANY METERS, TRY AGAIN MORMON")
 #           fname.append("Calibration", date)
+#
+#extracting calsheets and field sheets to zipped folders
+#
+#with (
+#   pymupdf.open(pdf_path) as doc,
+#   tempfile.TemporaryDirectory() as tmpdir,
+#):
+#   tmp_path = Path(tmpdir, pdf_path.name)
+#
+#
+#
 #
 #
 #

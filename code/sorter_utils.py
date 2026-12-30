@@ -1,13 +1,13 @@
 #file containing all function definitions used in main
-from pathlib import Path
-import pymupdf
-import re
+import zipfile
 
 #rewriting sheet sorting to generate dict rather than just lists
 def generate_file_lookup (doc_path):
+    import pymupdf
+    import re
     with pymupdf.open(str(doc_path)) as doc:
-        rq_match = re.search(r'RQ(?:\D*\d){10}', str(pdf_path)).group() #getting rq from inital pdf name
-        sample_date = re.search(r'\d{8}', str(pdf_path)).group() #getting date from file name
+        rq_match = re.search(r'RQ(?:\D*\d){10}', str(doc_path)).group() #getting rq from inital pdf name
+        sample_date = re.search(r'\d{8}', str(doc_path)).group() #getting date from file name
         lookup_dict = []
         print("Total pages:", len(doc))
         for index, page in enumerate(doc):
@@ -72,8 +72,10 @@ def get_cal_fname(dict):
 
 #function for pulling site ids from page_text strings
 def get_site_id(pgtxt):
-    if re.search(r"Field ID:\s*([A-Z0-9]{8})\b", pgtxt):
+    import re
+    if re.search(r"Field ID:\s*\\n([A-Z0-9]{8})\b", pgtxt):
         site_id = re.search(pattern = r"(?:Field ID:)(?:\s*([A-Z0-9]{8})\b)", string = pgtxt).group(1)
+        print(f'Site ID: {site_id}')
     else:
         print("no site id found")
         site_id = None
@@ -81,9 +83,12 @@ def get_site_id(pgtxt):
 
 #function for pulling meter ids from page_text strings
 def get_meter(pgtxt):
+    import re
     if re.search(r'Meter ID:\s*\n([a-zA-Z]+)', pgtxt):
         meter_id = re.search(r'Meter ID:\s*\n([a-zA-Z]+)', pgtxt).group(1)
     else:
         print('no meter id found')
         meter_id = None
     return meter_id
+
+
